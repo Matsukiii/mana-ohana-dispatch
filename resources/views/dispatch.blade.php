@@ -8,8 +8,70 @@
 </head>
 <body class="bg-gray-100 p-6">
     <div class="max-w-7xl mx-auto">
-        <h1 class="text-3xl font-bold text-gray-800 mb-8">Mana Ohana Dispatch Board</h1>
+        <!-- Top Action Bar -->
+        <div class="flex justify-between items-center mb-6">
+            <h1 class="text-3xl font-bold text-gray-800">Mana Ohana Dispatch Board</h1>
+            <button onclick="document.getElementById('newTripModal').classList.remove('hidden')" 
+                    class="bg-green-600 hover:bg-green-700 text-white font-semibold px-4 py-2 rounded shadow">
+                + New Trip
+            </button>
+        </div>
 
+        <!-- Simple Modal -->
+        <div id="newTripModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+            <div class="bg-white rounded-lg max-w-md w-full p-6 shadow-xl">
+                <h3 class="text-lg font-bold mb-4 text-gray-800">Schedule New NEMT Trip</h3>
+                
+                <form action="/dispatch/trips" method="POST" class="space-y-3">
+                    @csrf
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Patient</label>
+                        <select name="patient_id" class="w-full border rounded p-2 text-sm" required>
+                            <option value="">Select patient...</option>
+                            @foreach($patients as $patient)
+                                <option value="{{ $patient->id }}">{{ $patient->first_name }} {{ $patient->last_name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Pickup Address</label>
+                        <input type="text" name="pickup_address" class="w-full border rounded p-2 text-sm" placeholder="123 Main St, Honolulu" required>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Dropoff Address</label>
+                        <input type="text" name="dropoff_address" class="w-full border rounded p-2 text-sm" placeholder="Clinic / Hospital name & address" required>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Scheduled Time</label>
+                        <input type="datetime-local" name="scheduled_at" class="w-full border rounded p-2 text-sm" required>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Assign Driver (Optional)</label>
+                        <select name="driver_id" class="w-full border rounded p-2 text-sm">
+                            <option value="">Leave Unassigned</option>
+                            @foreach($drivers as $driver)
+                                <option value="{{ $driver->id }}">{{ $driver->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Special Notes</label>
+                        <input type="text" name="trip_notes" class="w-full border rounded p-2 text-sm" placeholder="Wheelchair required, gate code, etc.">
+                    </div>
+
+                    <div class="flex justify-end gap-2 pt-3">
+                        <button type="button" onclick="document.getElementById('newTripModal').classList.add('hidden')" 
+                                class="px-4 py-2 rounded bg-gray-200 text-gray-700 text-sm">Cancel</button>
+                        <button type="submit" class="px-4 py-2 rounded bg-blue-600 text-white text-sm hover:bg-blue-700">Save & Schedule</button>
+                    </div>
+                </form>
+            </div>
+        </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
             
             <!-- Unassigned Column -->
@@ -62,5 +124,15 @@
 
         </div>
     </div>
+
+    <script>
+        // Only refresh if the modal is hidden
+        setInterval(() => {
+            const modal = document.getElementById('newTripModal');
+            if (modal && modal.classList.contains('hidden')) {
+                window.location.reload();
+            }
+        }, 15000); // checks every 15 seconds
+    </script>
 </body>
 </html>
