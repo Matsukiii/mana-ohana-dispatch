@@ -50,19 +50,30 @@
                     @endphp
 
                     @if($nextAction)
-                        <form action="/driver/update/{{ $trip->id }}" method="POST">
+                        <form action="/driver/update/{{ $trip->id }}" method="POST" class="mt-4">
                             @csrf
                             <input type="hidden" name="status" value="{{ $nextAction['status'] }}">
-                            <button type="submit" class="w-full {{ $nextAction['color'] }} text-white font-bold py-3 rounded-lg text-lg shadow">
+                            
+                            @if(in_array($nextAction['status'], ['in_transit', 'completed']))
+                                <div class="mb-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                                    <label class="block text-xs font-bold text-blue-800 uppercase mb-2">
+                                        {{ $nextAction['status'] === 'in_transit' ? 'Starting Odometer (Required)' : 'Ending Odometer (Required)' }}
+                                    </label>
+                                    <input type="number" name="odometer" required
+                                        class="w-full border-2 border-blue-300 rounded p-3 text-xl font-mono text-center focus:outline-none focus:border-blue-600" 
+                                        placeholder="e.g. 45102">
+                                </div>
+                            @endif
+
+                            <button type="submit" class="w-full {{ $nextAction['color'] }} text-white font-bold py-4 rounded-lg text-lg shadow-lg active:scale-95 transition-transform">
                                 {{ $nextAction['label'] }}
                             </button>
                         </form>
                     @else
-                        <div class="w-full bg-gray-200 text-gray-600 text-center font-bold py-3 rounded-lg text-lg">
+                        <div class="w-full bg-gray-200 text-gray-600 text-center font-bold py-3 rounded-lg text-lg mt-4">
                             Trip Completed
                         </div>
                     @endif
-
                 </div>
             @endforeach
         </div>

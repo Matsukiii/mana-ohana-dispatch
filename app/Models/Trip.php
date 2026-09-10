@@ -14,10 +14,16 @@ class Trip extends Model
         'scheduled_at',
         'status',
         'trip_notes',
+        'actual_pickup_at',
+        'actual_dropoff_at',
+        'odometer_start',
+        'odometer_end',
     ];
 
     protected $casts = [
         'scheduled_at' => 'datetime',
+        'actual_pickup_at' => 'datetime',
+        'actual_dropoff_at' => 'datetime',
     ];
 
     public function patient()

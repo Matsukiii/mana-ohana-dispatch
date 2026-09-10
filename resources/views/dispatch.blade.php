@@ -11,10 +11,16 @@
         <!-- Top Action Bar -->
         <div class="flex justify-between items-center mb-6">
             <h1 class="text-3xl font-bold text-gray-800">Mana Ohana Dispatch Board</h1>
-            <button onclick="document.getElementById('newTripModal').classList.remove('hidden')" 
-                    class="bg-green-600 hover:bg-green-700 text-white font-semibold px-4 py-2 rounded shadow">
-                + New Trip
-            </button>
+            <div class="flex gap-3">
+                <button onclick="document.getElementById('newPatientModal').classList.remove('hidden')" 
+                        class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2 rounded shadow">
+                    + New Patient
+                </button>
+                <button onclick="document.getElementById('newTripModal').classList.remove('hidden')" 
+                        class="bg-green-600 hover:bg-green-700 text-white font-semibold px-4 py-2 rounded shadow">
+                    + New Trip
+                </button>
+            </div>
         </div>
 
         <!-- Simple Modal -->
@@ -124,15 +130,55 @@
 
         </div>
     </div>
+    
+    <div id="newPatientModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-lg max-w-md w-full p-6 shadow-xl">
+            <h3 class="text-lg font-bold mb-4 text-gray-800">Add New Patient</h3>
+            
+            <form action="/dispatch/patients" method="POST" class="space-y-3">
+                @csrf
+                <div class="flex gap-2">
+                    <div class="flex-1">
+                        <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">First Name</label>
+                        <input type="text" name="first_name" class="w-full border rounded p-2 text-sm" required>
+                    </div>
+                    <div class="flex-1">
+                        <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Last Name</label>
+                        <input type="text" name="last_name" class="w-full border rounded p-2 text-sm" required>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Phone Number</label>
+                    <input type="text" name="phone" class="w-full border rounded p-2 text-sm" placeholder="808-555-0000">
+                </div>
+
+                <div class="flex items-center gap-2 mt-4 mb-2 p-3 bg-gray-50 border rounded">
+                    <input type="checkbox" name="requires_wheelchair" id="wheelchair_check" value="1" class="w-5 h-5 text-blue-600">
+                    <label for="wheelchair_check" class="text-sm font-semibold text-gray-800">Requires Wheelchair Accessible Vehicle</label>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Medical/Location Notes</label>
+                    <input type="text" name="notes" class="w-full border rounded p-2 text-sm" placeholder="Oxygen tank, gate code, etc.">
+                </div>
+
+                <div class="flex justify-end gap-2 pt-3">
+                    <button type="button" onclick="document.getElementById('newPatientModal').classList.add('hidden')" 
+                            class="px-4 py-2 rounded bg-gray-200 text-gray-700 text-sm">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded bg-indigo-600 text-white text-sm hover:bg-indigo-700">Save Patient</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <script>
-        // Only refresh if the modal is hidden
         setInterval(() => {
             const modal = document.getElementById('newTripModal');
             if (modal && modal.classList.contains('hidden')) {
                 window.location.reload();
-            }
-        }, 15000); // checks every 15 seconds
+            }   
+        }, 15000);
     </script>
 </body>
 </html>
