@@ -14,19 +14,27 @@ class Trip extends Model
         'scheduled_at',
         'status',
         'trip_notes',
+        'en_route_at',
+        'arrived_at',
         'actual_pickup_at',
         'actual_dropoff_at',
+        'completed_at',
+        'cancelled_at',
         'odometer_start',
         'odometer_end',
     ];
 
     protected $casts = [
         'scheduled_at' => 'datetime',
+        'en_route_at' => 'datetime',
+        'arrived_at' => 'datetime',
         'actual_pickup_at' => 'datetime',
         'actual_dropoff_at' => 'datetime',
+        'completed_at' => 'datetime',
+        'cancelled_at' => 'datetime',
     ];
 
-    public function patient()
+    public function patient()   
     {
         return $this->belongsTo(Patient::class);
     }

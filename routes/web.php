@@ -2,93 +2,156 @@
 
 use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use App\Models\Trip;
 use App\Models\User;
+use App\Models\Patient;
+use App\Http\Controllers\DriverController;
+use App\Http\Controllers\DriverTripController;
 
-Route::get('/', function () {
-    return redirect('/dispatch'); // Auto-redirect to the dispatch board
-});
+// --- AUTHENTICATION ROUTES ---
+Route::get('/login', function () {
+    return view('login');
+})->name('login');
 
-// --- DISPATCHER ROUTES ---
-Route::get('/dispatch', function () {
-    $unassignedTrips = Trip::with('patient')->whereNull('driver_id')->orderBy('scheduled_at')->get();
-    $drivers = User::where('role', 'driver')->with(['assignedTrips' => function($q) {
-        $q->with('patient')->orderBy('scheduled_at');
-    }])->get();
-    
-    return view('dispatch', compact('unassignedTrips', 'drivers'));
-});
-
-Route::post('/dispatch/assign/{trip}', function (Trip $trip, Request $request) {
-    $trip->update([
-        'driver_id' => $request->driver_id,
-        'status' => 'assigned'
+Route::post('/login', function (Request $request) {
+    $credentials = $request->validate([
+        'email' => ['required', 'email'],
+        'password' => ['required'],
     ]);
-    return redirect()->back();
-});
 
-// --- DRIVER APP ROUTES ---
-Route::get('/driver/{user}', function (User $user) {
-    $trips = $user->assignedTrips()->with('patient')->orderBy('scheduled_at')->get();
-    return view('driver', compact('user', 'trips'));
-});
-
-Route::post('/driver/update/{trip}', function (App\Models\Trip $trip, Illuminate\Http\Request $request) {
-    $data = ['status' => $request->status];
-
-    if ($request->status === 'in_transit') {
-        $data['actual_pickup_at'] = now();
-        $data['odometer_start'] = $request->odometer;
+    if (Auth::attempt($credentials)) {
+        $request->session()->regenerate();
+        return Auth::user()->role === 'admin' ? redirect('/dispatch') : redirect('/driver');
     }
 
-    if ($request->status === 'completed') {
-        $data['actual_dropoff_at'] = now();
-        $data['odometer_end'] = $request->odometer;
-    }
-
-    $trip->update($data);
-    return redirect()->back();
+    return back()->withErrors(['email' => 'Invalid credentials.']);
 });
 
-Route::post('/dispatch/trips', function (Request $request) {
-    $data = $request->validate([
-        'patient_id'       => 'required|exists:patients,id',
-        'pickup_address'   => 'required|string|max:255',
-        'dropoff_address'  => 'required|string|max:255',
-        'scheduled_at'     => 'required|date',
-        'driver_id'        => 'nullable|exists:users,id',
-        'trip_notes'       => 'nullable|string',
-    ]);
-
-    $data['status'] = $request->filled('driver_id') ? 'assigned' : 'pending';
-
-    Trip::create($data);
-
-    return redirect('/dispatch');
+Route::post('/logout', function (Request $request) {
+    Auth::logout();
+    $request->session()->invalidate();
+    $request->session()->regenerateToken();
+    return redirect('/login');
 });
 
-Route::get('/dispatch', function () {
-    $unassignedTrips = Trip::with('patient')->whereNull('driver_id')->orderBy('scheduled_at')->get();
-    $drivers = User::where('role', 'driver')->with(['assignedTrips' => function($q) {
-        $q->with('patient')->orderBy('scheduled_at');
-    }])->get();
-    $patients = \App\Models\Patient::orderBy('first_name')->get();
-    
-    return view('dispatch', compact('unassignedTrips', 'drivers', 'patients'));
-});
+// --- SECURED ROUTES ---
+Route::middleware('auth')->group(function () {
 
-Route::post('/dispatch/patients', function (Illuminate\Http\Request $request) {
-    $data = $request->validate([
-        'first_name'          => 'required|string|max:255',
-        'last_name'           => 'required|string|max:255',
-        'phone'               => 'nullable|string|max:20',
-        'notes'               => 'nullable|string',
-    ]);
+    Route::get('/', function () {
+        return Auth::user()->role === 'admin' ? redirect('/dispatch') : redirect('/driver');
+    });
 
-    // Convert the checkbox into a true/false boolean
-    $data['requires_wheelchair'] = $request->boolean('requires_wheelchair');
+    // === DISPATCHER ONLY ROUTES ===
+    Route::prefix('dispatch')->group(function () {
+        Route::get('/', function (Request $request) {
+            abort_if(Auth::user()->role !== 'admin', 403, 'Unauthorized');
 
-    \App\Models\Patient::create($data);
+            // Date Filter (defaults to today)
+            $selectedDate = $request->query('date', now()->toDateString());
 
-    return redirect('/dispatch');
+            // 1. Only show pending unassigned trips for the selected date
+            $unassignedTrips = Trip::with('patient')
+                ->whereNull('driver_id')
+                ->where('status', 'pending')
+                ->whereDate('scheduled_at', $selectedDate)
+                ->orderBy('scheduled_at')
+                ->get();
+            
+            // 2. Only show active (non-completed/non-cancelled) trips for drivers on the selected date
+            $drivers = User::where('role', 'driver')->with(['assignedTrips' => function($q) use ($selectedDate) {
+                $q->with('patient')
+                  ->whereDate('scheduled_at', $selectedDate)
+                  ->whereNotIn('status', ['completed', 'cancelled'])
+                  ->orderBy('scheduled_at');
+            }])->get();
+            
+            $patients = Patient::orderBy('first_name')->get();
+            
+            return view('dispatch', compact('unassignedTrips', 'drivers', 'patients', 'selectedDate'));
+        });
+
+        Route::post('/drivers', [DriverController::class, 'store'])->name('drivers.store');
+
+        Route::post('/assign/{trip}', function (Trip $trip, Request $request) {
+            $trip->update(['driver_id' => $request->driver_id, 'status' => 'assigned']);
+            return redirect()->back();
+        });
+
+        Route::post('/trips', function (Request $request) {
+            $data = $request->validate([
+                'patient_id' => 'required|exists:patients,id',
+                'pickup_address' => 'required|string|max:255',
+                'dropoff_address' => 'required|string|max:255',
+                'scheduled_at' => 'required|date',
+                'driver_id' => 'nullable|exists:users,id',
+                'trip_notes' => 'nullable|string',
+            ]);
+            $data['status'] = $request->filled('driver_id') ? 'assigned' : 'pending';
+            Trip::create($data);
+            return redirect()->back();
+        });
+
+        Route::post('/patients', function (Request $request) {
+            $data = $request->validate([
+                'first_name' => 'required|string|max:255',
+                'last_name' => 'required|string|max:255',
+                'phone' => 'nullable|string|max:20',
+                'notes' => 'nullable|string',
+            ]);
+            $data['requires_wheelchair'] = $request->boolean('requires_wheelchair');
+            Patient::create($data);
+            return redirect()->back();
+        });
+
+        Route::post('/cancel/{trip}', function (Trip $trip) {
+            $trip->update([
+                'status' => 'cancelled',
+                'cancelled_at' => now(),
+            ]);
+            return redirect()->back();
+        });
+    });
+
+    // === HISTORY ROUTE (WITH DATE FILTER) ===
+    Route::get('/history', function (Request $request) {
+        abort_if(Auth::user()->role !== 'admin', 403, 'Unauthorized');
+
+        $selectedDate = $request->query('date'); // optional date filter
+
+        $query = Trip::with(['patient', 'driver'])->whereIn('status', ['completed', 'cancelled']);
+
+        if ($selectedDate) {
+            $query->whereDate('scheduled_at', $selectedDate);
+        }
+
+        $completedTrips = $query->orderByDesc('scheduled_at')->get();
+
+        return view('history', compact('completedTrips', 'selectedDate'));
+    });
+
+    // === DRIVER ONLY ROUTES ===
+    Route::get('/driver', [DriverTripController::class, 'index'])->name('driver.dashboard');
+
+    // Live Timestamp Logger for Driver Actions
+    Route::post('/driver/update/{trip}', function (Trip $trip, Request $request) {
+        $status = $request->status;
+        $data = ['status' => $status];
+
+        if ($status === 'en_route') {
+            $data['en_route_at'] = now();
+        } elseif ($status === 'arrived') {
+            $data['arrived_at'] = now();
+        } elseif ($status === 'in_transit') {
+            $data['actual_pickup_at'] = now();
+            $data['pickup_at'] = now();
+        } elseif ($status === 'completed') {
+            $data['actual_dropoff_at'] = now();
+            $data['dropoff_at'] = now();
+            $data['completed_at'] = now();
+        }
+
+        $trip->update($data);
+        return redirect()->back();
+    });
 });

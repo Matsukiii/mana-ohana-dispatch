@@ -18,4 +18,4 @@ class Patient extends Model
     {
         return $this->hasMany(Trip::class);
     }
-}
+}   
