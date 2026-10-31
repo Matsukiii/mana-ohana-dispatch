@@ -6,12 +6,21 @@
     <title>Mana Ohana - Login</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-gray-100 flex items-center justify-center h-screen">
-    <div class="bg-white p-8 rounded-lg shadow-md w-full max-w-md">
-        <h1 class="text-2xl font-bold text-center text-gray-800 mb-6">Mana Ohana Transport</h1>
+<body class="relative min-h-screen flex items-center justify-center p-4 overflow-hidden">
+    <!-- Warm Sunset Background Image with Overlay -->
+    <div class="absolute inset-0 bg-cover bg-center z-0" style="background-image: url('{{ asset('images/background.png') }}');"></div>
+    <div class="absolute inset-0 bg-gradient-to-br from-orange-900/30 via-amber-900/20 to-black/40 backdrop-blur-[2px] z-0"></div>
+
+    <!-- Login Card -->
+    <div class="relative z-10 bg-white/95 backdrop-blur-md p-8 rounded-2xl shadow-2xl w-full max-w-md border border-white/60">
+        <!-- Logo / Header -->
+        <div class="text-center mb-6">
+            <h1 class="text-2xl font-black text-slate-800 tracking-wide">Mana Ohana</h1>
+            <p class="text-xs text-slate-500 font-medium uppercase tracking-wider mt-1">NEMT Dispatch Portal</p>
+        </div>
         
         @if($errors->any())
-            <div class="bg-red-100 text-red-700 p-3 rounded mb-4 text-sm">
+            <div class="bg-red-50 border border-red-200 text-red-700 p-3 rounded-xl mb-4 text-xs font-semibold">
                 {{ $errors->first() }}
             </div>
         @endif
@@ -19,14 +28,14 @@
         <form action="/login" method="POST" class="space-y-4">
             @csrf
             <div>
-                <label class="block text-sm font-medium text-gray-700">Email Address</label>
-                <input type="email" name="email" required class="mt-1 w-full border border-gray-300 rounded-md p-2" placeholder="name@manaohana.com">
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Email Address</label>
+                <input type="email" name="email" required class="w-full border border-slate-200 rounded-xl p-3 text-sm outline-none bg-slate-50/80 focus:bg-white focus:ring-2 focus:ring-orange-500 transition" placeholder="name@manaohana.com">
             </div>
             <div>
-                <label class="block text-sm font-medium text-gray-700">Password</label>
-                <input type="password" name="password" required class="mt-1 w-full border border-gray-300 rounded-md p-2" placeholder="••••••••">
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Password</label>
+                <input type="password" name="password" required class="w-full border border-slate-200 rounded-xl p-3 text-sm outline-none bg-slate-50/80 focus:bg-white focus:ring-2 focus:ring-orange-500 transition" placeholder="••••••••">
             </div>
-            <button type="submit" class="w-full bg-blue-600 text-white font-bold py-2 px-4 rounded hover:bg-blue-700">
+            <button type="submit" class="w-full bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-bold py-3 px-4 rounded-xl shadow-lg shadow-orange-500/25 transition duration-200 text-sm tracking-wide">
                 Sign In
             </button>
         </form>

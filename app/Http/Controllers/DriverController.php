@@ -27,4 +27,12 @@ class DriverController extends Controller
 
         return back()->with('success', 'Driver added successfully!');
     }
+
+    public function toggleStatus(User $driver)
+    {
+        $driver->is_active = !$driver->is_active;
+        $driver->save();
+
+        return redirect()->back()->with('success', 'Driver status updated successfully.');
+    }
 }

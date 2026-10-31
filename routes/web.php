@@ -20,12 +20,13 @@ Route::post('/login', function (Request $request) {
         'password' => ['required'],
     ]);
 
-    if (Auth::attempt($credentials)) {
+    // Added active account check during login
+    if (Auth::attempt(array_merge($credentials, ['is_active' => true]))) {
         $request->session()->regenerate();
         return Auth::user()->role === 'admin' ? redirect('/dispatch') : redirect('/driver');
     }
 
-    return back()->withErrors(['email' => 'Invalid credentials.']);
+    return back()->withErrors(['email' => 'Invalid credentials or your account is deactivated.']);
 });
 
 Route::post('/logout', function (Request $request) {
@@ -58,25 +59,40 @@ Route::middleware('auth')->group(function () {
                 ->orderBy('scheduled_at')
                 ->get();
             
-            // 2. Only show active (non-completed/non-cancelled) trips for drivers on the selected date
-            $drivers = User::where('role', 'driver')->with(['assignedTrips' => function($q) use ($selectedDate) {
-                $q->with('patient')
-                  ->whereDate('scheduled_at', $selectedDate)
-                  ->whereNotIn('status', ['completed', 'cancelled'])
-                  ->orderBy('scheduled_at');
-            }])->get();
-            
+            // 2. Active drivers for the Dispatch Board cards
+            $activeDrivers = User::where('role', 'driver')
+                ->where('is_active', true)
+                ->with(['assignedTrips' => function($q) use ($selectedDate) {
+                    $q->with('patient')
+                    ->whereDate('scheduled_at', $selectedDate)
+                    ->whereNotIn('status', ['completed', 'cancelled'])
+                    ->orderBy('scheduled_at');
+                }])->get();
+
+            // 3. ALL drivers (Active + Disabled) for the Drivers Management Tab
+            $allDrivers = User::where('role', 'driver')->get();
+
             $patients = Patient::orderBy('first_name')->get();
-            
-            return view('dispatch', compact('unassignedTrips', 'drivers', 'patients', 'selectedDate'));
+
+            return view('dispatch', compact('unassignedTrips', 'activeDrivers', 'allDrivers', 'patients', 'selectedDate'));
         });
 
         Route::post('/drivers', [DriverController::class, 'store'])->name('drivers.store');
+
+        // Toggle Driver Active Status (Disable/Enable)
+        Route::patch('/drivers/{driver}/toggle-status', [DriverController::class, 'toggleStatus'])
+            ->name('drivers.toggle-status');
 
         Route::post('/assign/{trip}', function (Trip $trip, Request $request) {
             $trip->update(['driver_id' => $request->driver_id, 'status' => 'assigned']);
             return redirect()->back();
         });
+
+        // Unassign Driver from Trip
+        Route::patch('/unassign/{trip}', function (Trip $trip) {
+            $trip->update(['driver_id' => null, 'status' => 'pending']);
+            return redirect()->back();
+        })->name('trips.unassign');
 
         Route::post('/trips', function (Request $request) {
             $data = $request->validate([
@@ -117,7 +133,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/history', function (Request $request) {
         abort_if(Auth::user()->role !== 'admin', 403, 'Unauthorized');
 
-        $selectedDate = $request->query('date'); // optional date filter
+        $selectedDate = $request->query('date');
 
         $query = Trip::with(['patient', 'driver'])->whereIn('status', ['completed', 'cancelled']);
 
