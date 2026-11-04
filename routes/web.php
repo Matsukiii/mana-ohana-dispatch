@@ -46,35 +46,41 @@ Route::middleware('auth')->group(function () {
     // === DISPATCHER ONLY ROUTES ===
     Route::prefix('dispatch')->group(function () {
         Route::get('/', function (Request $request) {
-            abort_if(Auth::user()->role !== 'admin', 403, 'Unauthorized');
+        abort_if(Auth::user()->role !== 'admin', 403, 'Unauthorized');
 
-            // Date Filter (defaults to today)
-            $selectedDate = $request->query('date', now()->toDateString());
+        $scope = $request->query('scope', 'today'); // Default view is 'today'
+        $selectedDate = $request->query('date', now()->toDateString());
 
-            // 1. Only show pending unassigned trips for the selected date
-            $unassignedTrips = Trip::with('patient')
-                ->whereNull('driver_id')
-                ->where('status', 'pending')
-                ->whereDate('scheduled_at', $selectedDate)
-                ->orderBy('scheduled_at')
-                ->get();
-            
-            // 2. Active drivers for the Dispatch Board cards
-            $activeDrivers = User::where('role', 'driver')
+        // Build Unassigned Trips Query based on filter
+        $unassignedQuery = Trip::with('patient')
+            ->whereNull('driver_id')
+            ->where('status', 'pending');
+
+        if ($scope === 'today') {
+            $unassignedQuery->whereDate('scheduled_at', now()->toDateString());
+        } elseif ($scope === 'date') {
+            $unassignedQuery->whereDate('scheduled_at', $selectedDate);
+        }
+        // If $scope === 'all', no date constraint is applied (fetches all pending backlogs)
+
+        $unassignedTrips = $unassignedQuery->orderBy('scheduled_at', 'asc')->get();
+
+        // Active drivers for the Dispatch Board cards
+        $activeDrivers = User::where('role', 'driver')
                 ->where('is_active', true)
-                ->with(['assignedTrips' => function($q) use ($selectedDate) {
+                ->with(['assignedTrips' => function($q) use ($selectedDate, $scope) {
                     $q->with('patient')
-                    ->whereDate('scheduled_at', $selectedDate)
+                    ->when($scope !== 'all', function($query) use ($selectedDate) {
+                        $query->whereDate('scheduled_at', $selectedDate);
+                    })
                     ->whereNotIn('status', ['completed', 'cancelled'])
                     ->orderBy('scheduled_at');
                 }])->get();
 
-            // 3. ALL drivers (Active + Disabled) for the Drivers Management Tab
             $allDrivers = User::where('role', 'driver')->get();
-
             $patients = Patient::orderBy('first_name')->get();
 
-            return view('dispatch', compact('unassignedTrips', 'activeDrivers', 'allDrivers', 'patients', 'selectedDate'));
+            return view('dispatch', compact('unassignedTrips', 'activeDrivers', 'allDrivers', 'patients', 'selectedDate', 'scope'));
         });
 
         Route::post('/drivers', [DriverController::class, 'store'])->name('drivers.store');

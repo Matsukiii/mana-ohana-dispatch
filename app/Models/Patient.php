@@ -12,7 +12,7 @@ class Patient extends Model
         'phone',
         'requires_wheelchair',
         'notes',
-    ];
+    ];  
 
     public function trips()
     {

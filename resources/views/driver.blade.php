@@ -84,6 +84,11 @@
                     <div class="flex justify-between items-start mb-3 border-b border-slate-100 pb-3">
                         <div>
                             <p class="text-base font-extrabold text-slate-900">{{ $trip->patient->first_name }} {{ $trip->patient->last_name }}</p>
+                            @if($filter === 'today' && $trip->status !== 'completed')
+                                <span class="text-[10px] font-semibold text-slate-500">
+                                    ({{ $trip->scheduled_at->diffForHumans() }})
+                                </span>
+                            @endif
                             <div class="flex flex-wrap gap-1.5 mt-1.5">
                                 @if($trip->patient->requires_wheelchair)
                                     <span class="inline-block bg-indigo-100 text-indigo-800 text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase">♿ Wheelchair</span>
@@ -95,7 +100,10 @@
                                 @endif
                             </div>
                         </div>
-                        <div class="bg-orange-50 text-orange-600 border border-orange-200 px-3 py-1 rounded-xl text-xs font-extrabold shadow-sm">
+                        <div class="bg-orange-50 text-orange-600 border border-orange-200 px-3 py-1 rounded-xl text-xs font-extrabold shadow-sm text-right">
+                            @if($filter === 'history' || $selectedDate !== now()->toDateString())
+                                <span class="block text-[10px] text-slate-500 uppercase font-bold">{{ $trip->scheduled_at->format('M d') }}</span>
+                            @endif
                             {{ $trip->scheduled_at->format('g:i A') }}
                         </div>
                     </div>

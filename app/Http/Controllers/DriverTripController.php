@@ -20,7 +20,7 @@ class DriverTripController extends Controller
 
         if ($filter === 'today') {
             $query->whereDate('scheduled_at', $selectedDate)
-                  ->whereIn('status', ['assigned', 'en_route', 'arrived', 'in_transit']);
+                ->whereIn('status', ['assigned', 'en_route', 'arrived', 'in_transit']);
         } elseif ($filter === 'in_progress') {
             $query->whereIn('status', ['en_route', 'arrived', 'in_transit']);
         } elseif ($filter === 'history') {
